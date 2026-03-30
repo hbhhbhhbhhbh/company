@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>产品编辑</title>
+    <link rel="stylesheet" th:href="@{/layuimini/lib/layui-v2.5.5/css/layui.css}" media="all">
+    <link rel="stylesheet" th:href="@{/layuimini/lib/jq-module/zyupload/zyupload-1.0.0.min.css}" media="all">
+    <link rel="stylesheet" th:href="@{/layuimini/css/public.css}" media="all">
+    <style>
+        .upload-list {
+            margin-top: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .upload-item {
+            border: 1px solid #e6e6e6;
+            border-radius: 4px;
+            padding: 4px;
+            width: 120px;
+            background: #fff;
+        }
+        .upload-item img {
+            width: 110px;
+            height: 80px;
+            object-fit: cover;
+            display: block;
+        }
+        .upload-item .upload-name {
+            font-size: 12px;
+            margin-top: 4px;
+            color: #666;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .upload-item .upload-remove {
+            font-size: 12px;
+            color: #FF5722;
+            cursor: pointer;
+            margin-top: 2px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+<div class="layuimini-container">
+   <div class="layuimini-main">
+       <form class="layui-form" lay-filter="uploadForm" action="">
+        <div class="layui-form-item">
+            <label class="layui-form-label">标题：</label>
+            <div class="layui-input-block">
+                <input type="text" name="title" required lay-verify="required" placeholder="请输入标题" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item product-only">
+            <label class="layui-form-label">价格：</label>
+            <div class="layui-input-block">
+                <input type="text" name="product_price" placeholder="请输入产品价格" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item product-only">
+            <label class="layui-form-label">型号：</label>
+            <div class="layui-input-block">
+                <input type="text" name="product_model" placeholder="请输入产品型号" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item product-only">
+            <label class="layui-form-label">类别：</label>
+            <div class="layui-input-block">
+                <select name="category_id" id="categorySelect">
+                    <option value="">请选择产品类别</option>
+                </select>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">类型</label>
+            <div class="layui-input-block">
+                <input type="checkbox" value="1" name="product" title="产品" lay-skin="primary" checked>
+                <input type="checkbox" value="2" name="patents" title="专利" lay-skin="primary">
+                <input type="checkbox" value="3" name="soultion" title="解决方案" lay-skin="primary">
+                <input type="checkbox" value="4" name="case" title="成功案例" lay-skin="primary">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">上传图片：</label>
+            <div class="layui-upload-drag" id="test10">
+                <i class="layui-icon"></i>
+                <p>点击上传图片（支持多图）</p>
+                <div class="layui-hide" id="uploadDemoView">
+                    <hr>
+                    <img src="" alt="上传成功后渲染" style="max-width: 196px">
+                </div>
+                <div id="uploadList" class="upload-list"></div>
+            </div>
+            <input type="hidden" id="productImagesInput" name="product_images">
+        </div>
+        <br/><br/>
+        <div class="layui-form-item layui-form-text">
+            <label class="layui-form-label">内容简介：</label>
+            <div class="layui-input-block">
+                <textarea name="desc" placeholder="请输入内容简介" class="layui-textarea"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">内容编辑：</label>
+            <div class="layui-input-block">
+                <textarea id="edit" lay-verify="content0" style="display: none;"></textarea>
+            </div>
+        </div>
+
+        <div class="layui-input-block">
+            <button class="layui-btn" lay-submit lay-filter="tijiao">立即提交</button>
+            <button type="reset" class="layui-btn layui-btn-primary">重置</button>
+        </div>
+       </form>
+   </div>
+</div>
+<script th:src="@{/layuimini/lib/jquery-3.4.1/jquery-3.4.1.min.js}" charset="utf-8"></script>
+<script th:src="@{/layuimini/lib/layui-v2.5.5/layui.js}" charset="utf-8"></script>
+<script th:src="@{/layuimini/lib/jq-module/zyupload/zyupload-1.0.0.min.js}" charset="utf-8"></script>
+<script type="text/javascript">
+    layui.use(['form', 'layedit', 'upload', 'jquery', 'layer'], function () {
+        var $ = layui.jquery;
+        var form = layui.form;
+        var upload = layui.upload;
+        var layedit = layui.layedit;
+        var uploadedImages = [];
+        var editProductId = null;
+
+        function syncProductImagesInput() {
+            $('#productImagesInput').val(uploadedImages.join(','));
+        }
+
+        function renderUploadList() {
+            var html = '';
+            for (var i = 0; i < uploadedImages.length; i++) {
+                var url = uploadedImages[i];
+                var nameIndex = url.lastIndexOf('/');
+                var name = nameIndex >= 0 ? url.substring(nameIndex + 1) : url;
+                html += '<div class="upload-item">' +
+                    '<img src="' + url + '" alt="product image">' +
+                    '<div class="upload-name" title="' + name + '">' + name + '</div>' +
+                    '<div class="upload-remove" data-index="' + i + '">移除</div>' +
+                    '</div>';
+            }
+            $('#uploadList').html(html);
+            if (uploadedImages.length > 0) {
+                $('#uploadDemoView').removeClass('layui-hide').find('img').attr('src', uploadedImages[0]);
+            } else {
+                $('#uploadDemoView').addClass('layui-hide').find('img').attr('src', '');
+            }
+            syncProductImagesInput();
+        }
+
+        function loadCategories() {
+            $.ajax({
+                url: '/category/all',
+                type: 'get',
+                dataType: 'json',
+                success: function (list) {
+                    var html = '<option value="">请选择产品类别</option>';
+                    $.each(list || [], function (_, item) {
+                        html += '<option value="' + item.id + '">' + item.category_name + '</option>';
+                    });
+                    $('#categorySelect').html(html);
+                    form.render('select');
+                }
+            });
+        }
+
+        function toggleProductFields(data) {
+            var isProduct = data.product === '1';
+            $('.product-only')[isProduct ? 'show' : 'hide']();
+        }
+
+        function getQueryParam(name) {
+            var query = window.location.search ? window.location.search.substring(1) : '';
+            if (!query) {
+                return '';
+            }
+            var pairs = query.split('&');
+            for (var i = 0; i < pairs.length; i++) {
+                var kv = pairs[i].split('=');
+                if (decodeURIComponent(kv[0] || '') === name) {
+                    return decodeURIComponent(kv[1] || '');
+                }
+            }
+            return '';
+        }
+
+        function loadProductForEdit() {
+            var id = getQueryParam('id');
+            if (!id) {
+                return;
+            }
+            editProductId = id;
+            $('input[name="patents"],input[name="soultion"],input[name="case"]').prop('disabled', true);
+            $.ajax({
+                url: '/product/detail',
+                type: 'get',
+                dataType: 'json',
+                data: {id: id},
+                success: function (data) {
+                    if (!data || !data.id) {
+                        return;
+                    }
+                    form.val('uploadForm', {
+                        title: data.product_name || '',
+                        product_price: data.product_price || '',
+                        product_model: data.product_model || '',
+                        desc: data.product_brief || '',
+                        category_id: data.category_id || '',
+                        product: '1'
+                    });
+                    var imagesRaw = data.product_images || data.product_image || '';
+                    uploadedImages = imagesRaw ? imagesRaw.split(/[,\uff0c]/).map(function (item) {
+                        return $.trim(item);
+                    }).filter(function (item) {
+                        return item !== '';
+                    }) : [];
+                    renderUploadList();
+                    layedit.setContent(index, data.product_content || '', false);
+                    form.render();
+                }
+            });
+        }
+
+        loadCategories();
+        toggleProductFields({product: '1'});
+        form.on('checkbox', function () {
+            toggleProductFields(form.val('uploadForm'));
+        });
+
+        upload.render({
+            elem: '#test10',
+            multiple: true,
+            url: '/upload_image',
+            done: function (res) {
+                var imageUrl = '/layuimini/image_out/' + res.imagefile_path;
+                if (uploadedImages.indexOf(imageUrl) === -1) {
+                    uploadedImages.push(imageUrl);
+                    renderUploadList();
+                }
+            }
+        });
+
+        layedit.set({
+            uploadImage: {
+                url: '/article_image',
+                type: 'post'
+            }
+        });
+        var index = layedit.build('edit');
+
+        form.verify({
+            content0: function () {
+                layedit.sync(index);
+            }
+        });
+
+        $(document).on('click', '.upload-remove', function () {
+            var removeIndex = Number($(this).attr('data-index'));
+            if (!isNaN(removeIndex)) {
+                uploadedImages.splice(removeIndex, 1);
+                renderUploadList();
+            }
+        });
+
+        form.on('submit(tijiao)', function (datas) {
+            var text = layedit.getContent(index);
+            var src = uploadedImages.length > 0 ? uploadedImages[0] : '';
+            var data = datas.field;
+            var imageList = uploadedImages.join(',');
+
+            if (!src) {
+                layer.msg('请先上传至少一张图片');
+                return false;
+            }
+
+            if (editProductId) {
+                $.ajax({
+                    url: '/product/update_product',
+                    type: 'post',
+                    dataType: 'json',
+                    data: {
+                        id: editProductId,
+                        product_name: data.title,
+                        product_price: data.product_price,
+                        product_model: data.product_model,
+                        product_brief: data.desc,
+                        category_id: data.category_id,
+                        product_images: imageList,
+                        product_image: src,
+                        product_content: text
+                    },
+                    success: function (dat) {
+                        if (dat.statecode === 200) {
+                            layer.msg('更新成功', {icon: 1, time: 1000}, function () {
+                                history.go(0);
+                            });
+                        } else {
+                            layer.msg(dat.msg || '更新失败');
+                        }
+                    }
+                });
+                return false;
+            }
+
+            if (data.product === '1') {
+                if (!data.category_id) {
+                    layer.msg('请选择产品类别');
+                    return false;
+                }
+                $.ajax({
+                    url: '/content/product',
+                    type: 'post',
+                    dataType: 'json',
+                    data: {
+                        product_name: data.title,
+                        product_price: data.product_price,
+                        product_model: data.product_model,
+                        product_brief: data.desc,
+                        category_id: data.category_id,
+                        product_images: imageList,
+                        product_image: src,
+                        product_content: text
+                    },
+                    success: function (dat) {
+                        if (dat.statecode === 200) {
+                            layer.msg('添加成功', {icon: 1, time: 1000}, function () {
+                                history.go(0);
+                            });
+                        } else {
+                            layer.msg(dat.msg || '添加失败');
+                        }
+                    }
+                });
+            }
+
+            if (data.patents === '2') {
+                $.ajax({
+                    url: '/content/patents',
+                    type: 'post',
+                    dataType: 'json',
+                    data: {
+                        patents_name: data.title,
+                        patents_brief: data.desc,
+                        patents_image: src,
+                        patents_content: text
+                    },
+                    success: function (dat) {
+                        if (dat.statecode === 200) {
+                            layer.msg('添加成功', {icon: 1, time: 1000}, function () {
+                                history.go(0);
+                            });
+                        } else {
+                            layer.msg(dat.msg || '添加失败');
+                        }
+                    }
+                });
+            }
+
+            if (data.soultion === '3') {
+                $.ajax({
+                    url: '/content/solution',
+                    type: 'post',
+                    dataType: 'json',
+                    data: {
+                        solution_name: data.title,
+                        solution_brief: data.desc,
+                        solution_image: src,
+                        solution_content: text
+                    },
+                    success: function (dat) {
+                        if (dat.statecode === 200) {
+                            layer.msg('添加成功', {icon: 1, time: 1000}, function () {
+                                history.go(0);
+                            });
+                        } else {
+                            layer.msg(dat.msg || '添加失败');
+                        }
+                    }
+                });
+            }
+
+            if (data.case === '4') {
+                $.ajax({
+                    url: '/content/case',
+                    type: 'post',
+                    dataType: 'json',
+                    data: {
+                        case_name: data.title,
+                        case_brief: data.desc,
+                        case_image: src,
+                        case_content: text
+                    },
+                    success: function (dat) {
+                        if (dat.statecode === 200) {
+                            layer.msg('添加成功', {icon: 1, time: 1000}, function () {
+                                history.go(0);
+                            });
+                        } else {
+                            layer.msg(dat.msg || '添加失败');
+                        }
+                    }
+                });
+            }
+            return false;
+        });
+
+        loadProductForEdit();
+    });
+</script>
+</body>
+</html>
